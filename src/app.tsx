@@ -26,6 +26,18 @@ function evolve (cells: Cells, current: Which) {
   console.timeEnd('evolve')
 }
 
+class CellManager<T = boolean> extends EventTarget {
+  send (channel: string, detail: T) {
+    this.dispatchEvent(new CustomEvent<T>(channel, { detail }))
+  }
+
+  subscribe (channel: string, listener: (val: T) => void) {
+    this.addEventListener(channel, e => {
+      listener((e as CustomEvent<T>).detail)
+    })
+  }
+}
+
 function Board (
   this: Remix.Handle,
   { width, height }: { width: number; height: number }
@@ -34,6 +46,7 @@ function Board (
   let cells: Cells = {}
   let current: Which = 'a'
   let interval: number | undefined
+  let manager = new CellManager()
 
   for (let x = 0; x < width; ++x) {
     for (let y = 0; y < height; ++y) {
@@ -86,7 +99,12 @@ function Board (
   }
 
   let update = () => {
-    this.update()
+    let prev: Which = current === 'a' ? 'b' : 'a'
+    for (let coord in cells) {
+      if (cells[coord][current] !== cells[coord][prev]) {
+        manager.send(coord, cells[coord][current])
+      }
+    }
   }
 
   randomize()
@@ -126,6 +144,7 @@ function Board (
         {Object.keys(cells).map(coord => (
           <Cell
             key={coord}
+            manager={manager}
             x={cells[coord].x}
             y={cells[coord].y}
             alive={cells[coord][current]}
@@ -139,13 +158,20 @@ function Board (
 const SIZE = 4
 
 type CellProps = {
+  manager: CellManager
   x: number
   y: number
   alive: boolean
 }
 
-function Cell (this: Remix.Handle, { x, y, alive }: CellProps) {
-  return (
+function Cell (this: Remix.Handle, { manager, x, y, alive }: CellProps) {
+  manager.subscribe(`${x}-${y}`, (nextAlive: boolean) => {
+    if (alive !== nextAlive) {
+      alive = nextAlive
+      this.update()
+    }
+  })
+  return () => (
     <div
       class='absolute'
       style={{
@@ -160,3 +186,4 @@ function Cell (this: Remix.Handle, { x, y, alive }: CellProps) {
 }
 
 // base:   79873.216796875
+// events: 24313.694091796875
