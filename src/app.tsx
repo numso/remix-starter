@@ -165,14 +165,19 @@ type CellProps = {
 }
 
 function Cell (this: Remix.Handle, { manager, x, y, alive }: CellProps) {
+  let ref: HTMLDivElement
+  this.queueTask(() => {
+    ref = document.getElementById(this.id) as HTMLDivElement
+  })
   manager.subscribe(`${x}-${y}`, (nextAlive: boolean) => {
     if (alive !== nextAlive) {
       alive = nextAlive
-      this.update()
+      ref.style.backgroundColor = alive ? 'black' : 'white'
     }
   })
   return () => (
     <div
+      id={this.id}
       class='absolute'
       style={{
         width: SIZE,
@@ -187,3 +192,4 @@ function Cell (this: Remix.Handle, { manager, x, y, alive }: CellProps) {
 
 // base:   79873.216796875
 // events: 24313.694091796875
+// html:   17260.294921875
